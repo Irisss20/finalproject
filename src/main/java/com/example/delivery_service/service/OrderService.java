@@ -53,9 +53,16 @@ public DeliveryOrderDto createOrder(Long userId, List<OrderCreateItem> items, St
         orderItems.add(item);
     }
     
+    // ПРОВЕРКА 1: Вес корзины
     if (totalWeight > 15.0) {
         throw new ApiException("Суммарный вес заказа не может превышать 15 кг");
     }
+    
+    // ПРОВЕРКА 2: Правило комбинаций (НОВОЕ!)
+    validateCartCombination(orderItems);
+    
+
+    
     
     // ОБНОВЛЕНО: используем ближайшего курьера (если есть координаты)
     Courier courier = courierService.findAvailable()
@@ -79,6 +86,37 @@ public DeliveryOrderDto createOrder(Long userId, List<OrderCreateItem> items, St
     return toDto(saved);
 }
 
+    /**
+ * Проверка правила комбинаций корзины
+ */
+    private void validateCartCombination(List<OrderItem> items) {
+    if (items == null || items.isEmpty()) {
+        throw new ApiException("Корзина пуста");
+    }
+    
+    long shopCount = items.stream()
+            .map(item -> item.getProduct().getPlace())
+            .filter(place -> place != null && place.getType() == Place.PlaceType.SHOP)
+            .distinct()
+            .count();
+    
+    long restaurantCount = items.stream()
+            .map(item -> item.getProduct().getPlace())
+            .filter(place -> place != null && place.getType() == Place.PlaceType.RESTAURANT)
+            .distinct()
+            .count();
+    
+    System.out.println("🔍 Проверка корзины: магазинов=" + shopCount + ", ресторанов=" + restaurantCount);
+    
+    if (restaurantCount >= 2) {
+        throw new ApiException(
+            "Нельзя заказывать из двух и более ресторанов одновременно. " +
+            "Обоснование: это усложняет синхронизацию готовности блюд и маршрутизацию."
+        );
+    }
+    
+    System.out.println("✅ Проверка корзины пройдена");
+}
 
     public static DeliveryOrderDto toDto(DeliveryOrder o) {
         List<OrderItemDto> itemDtos = new ArrayList<>();
