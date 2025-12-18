@@ -9,16 +9,22 @@ public class PlaceDto {
     private String city;
     private String street;
     private String house;
+    private Double latitude;  // НОВОЕ
+    private Double longitude; // НОВОЕ
 
     public PlaceDto() {}
-    public PlaceDto(Long id, String name, Place.PlaceType type, String city, String street, String house) {
+    
+    public PlaceDto(Long id, String name, Place.PlaceType type, String city, String street, String house, Double latitude, Double longitude) {
         this.id = id;
         this.name = name;
         this.type = type;
         this.city = city;
         this.street = street;
         this.house = house;
+        this.latitude = latitude;
+        this.longitude = longitude;
     }
+    
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getName() { return name; }
@@ -31,4 +37,8 @@ public class PlaceDto {
     public void setStreet(String street) { this.street = street; }
     public String getHouse() { return house; }
     public void setHouse(String house) { this.house = house; }
+    public Double getLatitude() { return latitude; }
+    public void setLatitude(Double latitude) { this.latitude = latitude; }
+    public Double getLongitude() { return longitude; }
+    public void setLongitude(Double longitude) { this.longitude = longitude; }
 }

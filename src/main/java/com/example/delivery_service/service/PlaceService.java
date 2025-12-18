@@ -28,7 +28,17 @@ public class PlaceService {
     public List<PlaceDto> findByType(Place.PlaceType type) {
         return placeRepository.findByType(type).stream().map(PlaceService::toDto).collect(Collectors.toList());
     }
-    public static PlaceDto toDto(Place p) {
-        return new PlaceDto(p.getId(), p.getName(), p.getType(), p.getCity(), p.getStreet(), p.getHouse());
-    }
+   public static PlaceDto toDto(Place p) {
+    return new PlaceDto(
+        p.getId(), 
+        p.getName(), 
+        p.getType(), 
+        p.getCity(), 
+        p.getStreet(), 
+        p.getHouse(),
+        p.getLatitude(),  // НОВОЕ
+        p.getLongitude()  // НОВОЕ
+    );
+}
+
 }

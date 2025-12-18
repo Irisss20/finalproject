@@ -30,6 +30,14 @@ public class CourierService {
     }
 
     public static CourierDto toDto(Courier c) {
-        return new CourierDto(c.getId(), c.getName(), c.getTransportType(), c.getStatus());
-    }
+    return new CourierDto(
+        c.getId(), 
+        c.getName(), 
+        c.getTransportType(), 
+        c.getStatus(),
+        c.getLatitude(),  // НОВОЕ
+        c.getLongitude()  // НОВОЕ
+    );
+}
+
 }

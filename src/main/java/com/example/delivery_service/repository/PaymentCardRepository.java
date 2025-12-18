@@ -7,4 +7,5 @@ import java.util.List;
 
 public interface PaymentCardRepository extends JpaRepository<PaymentCard, Long> {
     List<PaymentCard> findByUser(User user);
+    List<PaymentCard> findByUserAndIsDefaultTrue(User user);
 }
