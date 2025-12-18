@@ -22,7 +22,7 @@ public class DeliveryOrder {
     private List<OrderItem> items;
 
     @Column(nullable = false)
-    private double totalWeightKg;  // Общий вес заказа
+    private double totalWeightKg;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -38,7 +38,16 @@ public class DeliveryOrder {
     @JoinColumn(name = "courier_id")
     private Courier courier;
 
+    // ОБНОВЛЕНО: детальные статусы для имитации движения
     public enum Status {
-        CREATED, ASSIGNED, IN_DELIVERY, DELIVERED, CANCELED
+        CREATED,           // Заказ создан
+        SEARCHING_COURIER, // Поиск курьера
+        ASSIGNED,          // Курьер назначен
+        MOVING_TO_PICKUP,  // Курьер движется к точке получения (A)
+        PICKED_UP,         // Заказ получен в точке A
+        MOVING_TO_DELIVERY,// Курьер движется к точке доставки (B)
+        WAITING_CLIENT,    // Ожидание клиента у двери
+        DELIVERED,         // Доставлен
+        CANCELED           // Отменён
     }
 }
