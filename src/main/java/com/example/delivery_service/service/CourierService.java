@@ -35,9 +35,10 @@ public class CourierService {
         c.getName(), 
         c.getTransportType(), 
         c.getStatus(),
-        c.getLatitude(),  // НОВОЕ
-        c.getLongitude()  // НОВОЕ
+        c.getLatitude(),
+        c.getLongitude()
     );
 }
+
 
 }

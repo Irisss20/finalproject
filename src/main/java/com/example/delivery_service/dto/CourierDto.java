@@ -7,12 +7,13 @@ public class CourierDto {
     private String name;
     private Courier.TransportType transportType;
     private Courier.Status status;
-    private Double latitude;  // НОВОЕ
-    private Double longitude; // НОВОЕ
+    private Double latitude;
+    private Double longitude;
 
     public CourierDto() {}
     
-    public CourierDto(Long id, String name, Courier.TransportType transportType, Courier.Status status, Double latitude, Double longitude) {
+    public CourierDto(Long id, String name, Courier.TransportType transportType, 
+                      Courier.Status status, Double latitude, Double longitude) {
         this.id = id;
         this.name = name;
         this.transportType = transportType;

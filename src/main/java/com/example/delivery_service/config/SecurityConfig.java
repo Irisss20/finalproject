@@ -26,27 +26,29 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http
-            .csrf(csrf -> csrf.disable())
-            .cors(cors -> {})
-            .authorizeHttpRequests(auth -> auth
-                // Публичные эндпоинты (регистрация, логин, обновление токена)
-                .requestMatchers("/api/users/register", "/api/users/login", "/api/users/refresh").permitAll()
-                
-                // Админ-панель: только для ADMIN (дополнительная проверка через @PreAuthorize)
-                .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                
-                // Все остальные требуют аутентификации
-                .anyRequest().authenticated()
-            )
-            // Используем stateless сессии (JWT)
-            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            // Добавляем JWT фильтр перед UsernamePasswordAuthenticationFilter
-            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
-        
-        return http.build();
-    }
+public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    http
+        .csrf(csrf -> csrf.disable())
+        .cors(cors -> {})
+        .authorizeHttpRequests(auth -> auth
+            // Публичные эндпоинты
+            .requestMatchers(
+                "/api/users/register", 
+                "/api/users/login", 
+                "/api/users/refresh"
+            ).permitAll()
+            
+            // ВСЕ остальные требуют только аутентификации (убираем hasRole для дебага)
+            .anyRequest().authenticated()
+        )
+        .sessionManagement(session -> 
+            session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+        )
+        .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+    
+    return http.build();
+}
+
 
     /**
      * PasswordEncoder для хеширования паролей (BCrypt)
