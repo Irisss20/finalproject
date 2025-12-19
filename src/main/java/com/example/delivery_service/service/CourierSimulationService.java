@@ -1,7 +1,9 @@
 package com.example.delivery_service.service;
 
+import com.example.delivery_service.dto.CourierLocationUpdate;
 import com.example.delivery_service.entity.Courier;
 import com.example.delivery_service.repository.CourierRepository;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,29 +15,23 @@ import java.util.Random;
 public class CourierSimulationService {
     
     private final CourierRepository courierRepository;
+    private final SimpMessagingTemplate messagingTemplate;  // НОВОЕ
     private final Random random = new Random();
 
-    public CourierSimulationService(CourierRepository courierRepository) {
+    public CourierSimulationService(CourierRepository courierRepository, 
+                                   SimpMessagingTemplate messagingTemplate) {
         this.courierRepository = courierRepository;
+        this.messagingTemplate = messagingTemplate;
     }
 
     /**
-     * Симуляция движения курьера: генерация промежуточных точек от A до B
-     * 
-     * @param fromLat начальная широта
-     * @param fromLon начальная долгота
-     * @param toLat конечная широта
-     * @param toLon конечная долгота
-     * @param steps количество шагов (промежуточных точек)
-     * @return массив координат [lat, lon]
+     * Симуляция движения курьера
      */
     public double[][] generateRoute(double fromLat, double fromLon, double toLat, double toLon, int steps) {
         double[][] route = new double[steps][2];
         
         for (int i = 0; i < steps; i++) {
-            double progress = (double) i / (steps - 1); // 0.0 -> 1.0
-            
-            // Линейная интерполяция с небольшим случайным отклонением
+            double progress = (double) i / (steps - 1);
             double lat = fromLat + (toLat - fromLat) * progress + (random.nextDouble() - 0.5) * 0.001;
             double lon = fromLon + (toLon - fromLon) * progress + (random.nextDouble() - 0.5) * 0.001;
             
@@ -48,50 +44,69 @@ public class CourierSimulationService {
 
     /**
      * Автоматическое обновление координат курьеров каждые 10 секунд
-     * Симулирует движение в случайном направлении (для демонстрации)
+     * + отправка обновлений через WebSocket
      */
-    @Scheduled(fixedRate = 10000) // Каждые 10 секунд
+    @Scheduled(fixedRate = 10000)
     @Transactional
     public void simulateCourierMovement() {
         List<Courier> availableCouriers = courierRepository.findByStatus(Courier.Status.AVAILABLE);
         List<Courier> busyCouriers = courierRepository.findByStatus(Courier.Status.BUSY);
         
-        // Симулируем движение BUSY курьеров (они доставляют заказы)
+        // Симулируем движение BUSY курьеров
         for (Courier courier : busyCouriers) {
             if (courier.getLatitude() != null && courier.getLongitude() != null) {
-                // Движение на случайное расстояние (имитация доставки)
-                double deltaLat = (random.nextDouble() - 0.5) * 0.003; // ~300 метров
+                double deltaLat = (random.nextDouble() - 0.5) * 0.003;
                 double deltaLon = (random.nextDouble() - 0.5) * 0.003;
                 
                 courier.setLatitude(courier.getLatitude() + deltaLat);
                 courier.setLongitude(courier.getLongitude() + deltaLon);
                 courierRepository.save(courier);
+                
+                // НОВОЕ: Отправляем обновление через WebSocket
+                broadcastCourierUpdate(courier);
             }
         }
         
-        // Симулируем небольшое движение AVAILABLE курьеров (они ожидают)
+        // Симулируем небольшое движение AVAILABLE курьеров
         for (Courier courier : availableCouriers) {
             if (courier.getLatitude() != null && courier.getLongitude() != null) {
-                // Небольшое движение на месте
-                double deltaLat = (random.nextDouble() - 0.5) * 0.0005; // ~50 метров
+                double deltaLat = (random.nextDouble() - 0.5) * 0.0005;
                 double deltaLon = (random.nextDouble() - 0.5) * 0.0005;
                 
                 courier.setLatitude(courier.getLatitude() + deltaLat);
                 courier.setLongitude(courier.getLongitude() + deltaLon);
                 courierRepository.save(courier);
+                
+                // НОВОЕ: Отправляем обновление через WebSocket
+                broadcastCourierUpdate(courier);
             }
         }
         
         if (!busyCouriers.isEmpty() || !availableCouriers.isEmpty()) {
             System.out.println("🚴 Симуляция движения: обновлены координаты " 
-                    + (busyCouriers.size() + availableCouriers.size()) + " курьеров");
+                    + (busyCouriers.size() + availableCouriers.size()) + " курьеров (WebSocket broadcast)");
         }
     }
 
     /**
-     * Рассчитать примерное расстояние между двумя точками (формула Haversine)
-     * 
-     * @return расстояние в километрах
+     * Отправка обновления координат через WebSocket
+     */
+    private void broadcastCourierUpdate(Courier courier) {
+        CourierLocationUpdate update = new CourierLocationUpdate(
+            courier.getId(),
+            courier.getName(),
+            courier.getLatitude(),
+            courier.getLongitude(),
+            courier.getStatus().name(),
+            courier.getTransportType().name()
+        );
+        
+        // Отправляем на топик /topic/courier-locations
+        messagingTemplate.convertAndSend("/topic/courier-locations", update);
+    }
+
+    /**
+     * Рассчитать расстояние между точками (Haversine)
      */
     public double calculateDistance(double lat1, double lon1, double lat2, double lon2) {
         final int EARTH_RADIUS_KM = 6371;
@@ -109,7 +124,7 @@ public class CourierSimulationService {
     }
 
     /**
-     * Найти ближайшего доступного курьера к точке
+     * Найти ближайшего доступного курьера
      */
     public Courier findNearestCourier(double latitude, double longitude) {
         List<Courier> available = courierRepository.findByStatus(Courier.Status.AVAILABLE);

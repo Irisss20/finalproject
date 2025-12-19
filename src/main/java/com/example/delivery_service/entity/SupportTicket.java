@@ -21,8 +21,12 @@ public class SupportTicket {
     @Column(nullable = false)
     private String subject;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 1000)
     private String message;
+
+    // НОВОЕ: Ответ от ИИ
+    @Column(length = 2000)
+    private String aiResponse;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -30,6 +34,10 @@ public class SupportTicket {
 
     @Column(nullable = false)
     private LocalDateTime createdAt;
+
+    // НОВОЕ: Время ответа
+    @Column
+    private LocalDateTime respondedAt;
 
     public enum Status { OPEN, IN_PROGRESS, CLOSED }
 }

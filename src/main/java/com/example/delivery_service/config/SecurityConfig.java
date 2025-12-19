@@ -35,7 +35,9 @@ public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
             .requestMatchers(
                 "/api/users/register", 
                 "/api/users/login", 
-                "/api/users/refresh"
+                "/api/users/refresh",
+                "/api/couriers",        
+                "/api/couriers/**"
             ).permitAll()
             
             // ВСЕ остальные требуют только аутентификации (убираем hasRole для дебага)
@@ -62,15 +64,24 @@ public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
      * CORS конфигурация для работы с React фронтендом
      */
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
-        CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(java.util.List.of("http://localhost:3000", "http://localhost:8080"));
-        configuration.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(java.util.List.of("*"));
-        configuration.setAllowCredentials(true);
-        
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", configuration);
-        return source;
-    }
+public CorsConfigurationSource corsConfigurationSource() {
+    CorsConfiguration configuration = new CorsConfiguration();
+    
+    // Разрешаем все origins для разработки
+    configuration.setAllowedOriginPatterns(java.util.List.of("*"));
+    
+    // Разрешаем все методы
+    configuration.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+    
+    // Разрешаем все заголовки
+    configuration.setAllowedHeaders(java.util.List.of("*"));
+    
+    // Разрешаем credentials
+    configuration.setAllowCredentials(true);
+    
+    // Применяем ко всем путям
+    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+    source.registerCorsConfiguration("/**", configuration);
+    return source;
+}
 }

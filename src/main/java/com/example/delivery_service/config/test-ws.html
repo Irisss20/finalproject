@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Карта курьеров - Delivery Service Bishkek</title>
+    <script src="https://maps.api.2gis.ru/2.0/loader.js?pkg=full"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+        #map { 
+            width: 100%; 
+            height: 100vh; 
+        }
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 1000;
+            max-width: 320px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .info-panel h2 {
+            margin-bottom: 15px;
+            color: #333;
+            font-size: 20px;
+        }
+        .courier-item {
+            padding: 12px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            background: #f9f9f9;
+            transition: all 0.2s;
+        }
+        .courier-item:hover {
+            background: #f0f0f0;
+            transform: translateX(-2px);
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.1);
+        }
+        .courier-name {
+            font-weight: bold;
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        .courier-details {
+            font-size: 12px;
+            color: #666;
+        }
+        .status-available { color: #28a745; font-weight: bold; }
+        .status-busy { color: #ffc107; font-weight: bold; }
+        .status-offline { color: #6c757d; font-weight: bold; }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 15px;
+            width: 100%;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        button:hover { 
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: #f0f4ff;
+            border-radius: 8px;
+        }
+        .stat-item {
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 20px;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .stat-label {
+            font-size: 11px;
+            color: #666;
+            text-transform: uppercase;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #999;
+        }
+        
+        .error {
+            background: #fee;
+            border: 1px solid #fcc;
+            color: #c33;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="info-panel">
+        <h2>🚴 Карта курьеров</h2>
+        <div class="stats" id="stats">
+            <div class="stat-item">
+                <div class="stat-number" id="total">0</div>
+                <div class="stat-label">Всего</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number" id="available" style="color: #28a745;">0</div>
+                <div class="stat-label">Доступно</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number" id="busy" style="color: #ffc107;">0</div>
+                <div class="stat-label">Заняты</div>
+            </div>
+        </div>
+        <div id="courier-list" class="loading">Загрузка курьеров...</div>
+        <button onclick="loadCouriers()">🔄 Обновить данные</button>
+    </div>
+    <div id="map"></div>
+
+    <script>
+        let map;
+        let markers = [];
+        const API_KEY = 'a5a3702e-e28c-40f4-9ca2-a5431101b6c2';
+
+        // Инициализация 2GIS карты
+        DG.then(function() {
+            map = DG.map('map', {
+                center: [42.8746, 74.5698], // Центр Бишкека
+                zoom: 13,
+                key: API_KEY
+            });
+
+            console.log('✅ Карта 2GIS инициализирована');
+
+            // Первая загрузка
+            loadCouriers();
+
+            // Автообновление каждые 15 секунд (симуляция движения работает)
+            setInterval(loadCouriers, 15000);
+        });
+
+        // Загрузка курьеров с backend
+        async function loadCouriers() {
+            try {
+                const response = await fetch('http://localhost:8080/api/couriers');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const couriers = await response.json();
+                console.log('📦 Загружено курьеров:', couriers.length);
+                
+                // Очищаем старые маркеры
+                markers.forEach(m => map.removeLayer(m));
+                markers = [];
+
+                // Статистика
+                let stats = {
+                    total: couriers.length,
+                    available: 0,
+                    busy: 0,
+                    offline: 0
+                };
+
+                // Список курьеров
+                let listHtml = '';
+                
+                couriers.forEach(courier => {
+                    // Подсчёт статистики
+                    if (courier.status === 'AVAILABLE') stats.available++;
+                    else if (courier.status === 'BUSY') stats.busy++;
+                    else stats.offline++;
+
+                    // Добавляем маркер если есть координаты
+                    if (courier.latitude && courier.longitude) {
+                        addCourierMarker(courier);
+                    }
+
+                    // Добавляем в список
+                    let statusClass = 'status-' + courier.status.toLowerCase();
+                    let transportEmoji = getTransportEmoji(courier.transportType);
+                    
+                    listHtml += `
+                        <div class="courier-item" onclick="focusCourier(${courier.latitude}, ${courier.longitude})">
+                            <div class="courier-name">${transportEmoji} ${courier.name}</div>
+                            <div class="courier-details">
+                                Статус: <span class="${statusClass}">${getStatusText(courier.status)}</span><br>
+                                ${courier.latitude ? `📍 ${courier.latitude.toFixed(4)}, ${courier.longitude.toFixed(4)}` : '📍 Координаты недоступны'}
+                            </div>
+                        </div>
+                    `;
+                });
+
+                // Обновляем статистику
+                document.getElementById('total').textContent = stats.total;
+                document.getElementById('available').textContent = stats.available;
+                document.getElementById('busy').textContent = stats.busy;
+
+                // Обновляем список
+                document.getElementById('courier-list').innerHTML = listHtml || 
+                    '<p class="loading">Курьеры не найдены</p>';
+
+            } catch (error) {
+                console.error('❌ Ошибка загрузки курьеров:', error);
+                document.getElementById('courier-list').innerHTML = 
+                    '<div class="error">⚠️ Ошибка подключения к серверу.<br>Убедитесь что backend запущен на порту 8080.</div>';
+            }
+        }
+
+        // Добавление маркера курьера на карту
+        function addCourierMarker(courier) {
+            let color = courier.status === 'AVAILABLE' ? '#28a745' : 
+                       courier.status === 'BUSY' ? '#ffc107' : '#6c757d';
+
+            // Создаём HTML для кастомной иконки
+            let iconHtml = `
+                <div style="
+                    background: ${color};
+                    border: 3px solid white;
+                    border-radius: 50%;
+                    width: 30px;
+                    height: 30px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 16px;
+                    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+                ">
+                    ${getTransportEmoji(courier.transportType)}
+                </div>
+            `;
+
+            let icon = DG.divIcon({
+                html: iconHtml,
+                iconSize: [30, 30],
+                className: ''
+            });
+
+            let marker = DG.marker([courier.latitude, courier.longitude], {
+                icon: icon
+            }).addTo(map);
+            
+            marker.bindPopup(`
+                <div style="padding: 5px;">
+                    <strong style="font-size: 14px;">${courier.name}</strong><br>
+                    <span style="color: ${color}; font-weight: bold;">${getStatusText(courier.status)}</span><br>
+                    Транспорт: ${getTransportText(courier.transportType)}<br>
+                    Координаты: ${courier.latitude.toFixed(5)}, ${courier.longitude.toFixed(5)}
+                </div>
+            `);
+            
+            markers.push(marker);
+        }
+
+        // Фокус на курьере при клике
+        function focusCourier(lat, lon) {
+            if (lat && lon) {
+                map.setView([lat, lon], 15);
+            }
+        }
+
+        // Эмодзи для транспорта
+        function getTransportEmoji(type) {
+            return type === 'FOOT' ? '🚶' : 
+                   type === 'BIKE' ? '🚴' : 
+                   type === 'CAR' ? '🚗' : '🛵';
+        }
+
+        // Текст транспорта
+        function getTransportText(type) {
+            return type === 'FOOT' ? 'Пеший' : 
+                   type === 'BIKE' ? 'Велосипед' : 
+                   type === 'CAR' ? 'Автомобиль' : type;
+        }
+
+        // Текст статуса
+        function getStatusText(status) {
+            return status === 'AVAILABLE' ? 'Доступен' : 
+                   status === 'BUSY' ? 'Занят' : 
+                   status === 'OFFLINE' ? 'Оффлайн' : status;
+        }
+    </script>
+</body>
+</html>
