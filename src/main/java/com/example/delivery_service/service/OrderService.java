@@ -1,4 +1,5 @@
 package com.example.delivery_service.service;
+import com.example.delivery_service.entity.Place;
 
 import com.example.delivery_service.dto.DeliveryOrderDto;
 import com.example.delivery_service.dto.OrderItemDto;
@@ -57,10 +58,10 @@ public DeliveryOrderDto createOrder(Long userId, List<OrderCreateItem> items, St
     if (totalWeight > 15.0) {
         throw new ApiException("Суммарный вес заказа не может превышать 15 кг");
     }
-    
+
     // ПРОВЕРКА 2: Правило комбинаций (НОВОЕ!)
     validateCartCombination(orderItems);
-    
+
 
     
     
