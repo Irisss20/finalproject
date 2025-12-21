@@ -22,10 +22,19 @@ public class Place {
 
     @Column(nullable = false)
     private String city;
+    
     @Column(nullable = false)
     private String street;
+    
     @Column(nullable = false)
     private String house;
+
+    // НОВОЕ: координаты места для карты (точка A)
+    @Column
+    private Double latitude;
+
+    @Column
+    private Double longitude;
 
     public enum PlaceType { SHOP, RESTAURANT }
 }

@@ -24,6 +24,13 @@ public class Courier {
     @Column(nullable = false)
     private Status status;
 
+    // НОВОЕ: координаты курьера для отображения на карте
+    @Column
+    private Double latitude;
+
+    @Column
+    private Double longitude;
+
     public enum TransportType { FOOT, BIKE, CAR }
     public enum Status { AVAILABLE, BUSY, OFFLINE }
 }

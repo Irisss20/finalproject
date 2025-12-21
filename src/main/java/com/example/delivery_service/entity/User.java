@@ -11,7 +11,8 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 public class User {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Id 
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column(nullable = false, unique = true)
@@ -24,11 +25,12 @@ public class User {
 
     @Column(nullable = false)
     @NotBlank(message = "Пароль не может быть пустым")
-    private String password; // Храним текстом (только для учебного проекта)
+    private String password; // Храним BCrypt хеш
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;
 
-    public enum Role { USER, ADMIN }
+    // ОБНОВЛЕНО: добавлена роль COURIER
+    public enum Role { USER, ADMIN, COURIER }
 }
