@@ -37,7 +37,9 @@ public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
                 "/api/users/login", 
                 "/api/users/refresh",
                 "/api/couriers",        
-                "/api/couriers/**"
+                "/api/couriers/**",
+                "/api/admin/**",
+                "/api/orders/**"  
             ).permitAll()
             
             // ВСЕ остальные требуют только аутентификации (убираем hasRole для дебага)

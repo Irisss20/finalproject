@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Отслеживание заказа</title>
+    <script src="https://maps.api.2gis.ru/2.0/loader.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f5f5f5;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+        
+        #map {
+            width: 100%;
+            height: calc(100vh - 140px);
+        }
+        
+        .info-panel {
+            background: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-around;
+            box-shadow: 0 -2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .info-item {
+            text-align: center;
+        }
+        
+        .info-item .label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        
+        .info-item .value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-size: 20px;
+            color: #666;
+        }
+        
+        .error {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-size: 18px;
+            color: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading" class="loading">Загрузка карты...</div>
+    <div id="error" class="error" style="display: none;"></div>
+    
+    <div id="content" style="display: none;">
+        <div class="header">
+            <h1>🚴 Отслеживание заказа #<span id="orderId"></span></h1>
+            <p>Курьер: <span id="courierName"></span></p>
+        </div>
+        
+        <div id="map"></div>
+        
+        <div class="info-panel">
+            <div class="info-item">
+                <div class="label">Статус</div>
+                <div class="value" id="status">—</div>
+            </div>
+            <div class="info-item">
+                <div class="label">Расстояние</div>
+                <div class="value" id="distance">—</div>
+            </div>
+            <div class="info-item">
+                <div class="label">Время в пути</div>
+                <div class="value" id="duration">—</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Получаем ID заказа из URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const orderId = urlParams.get('orderId');
+        
+        if (!orderId) {
+            showError('ID заказа не указан');
+        } else {
+            loadOrderData(orderId);
+        }
+        
+        function showError(message) {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('error').textContent = '❌ ' + message;
+            document.getElementById('error').style.display = 'flex';
+        }
+        
+        function showContent() {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('content').style.display = 'block';
+        }
+        
+        async function loadOrderData(orderId) {
+            try {
+                const response = await fetch(`http://localhost:8080/api/orders/${orderId}`);
+                
+                if (!response.ok) {
+                    throw new Error('Заказ не найден');
+                }
+                
+                const order = await response.json();
+                
+                // Показываем данные
+                document.getElementById('orderId').textContent = order.id;
+                document.getElementById('courierName').textContent = order.courier?.name || 'Не назначен';
+                document.getElementById('status').textContent = getStatusText(order.status);
+                
+                // Инициализируем карту
+                initMap(order);
+                showContent();
+                
+            } catch (error) {
+                console.error('Ошибка загрузки заказа:', error);
+                showError('Не удалось загрузить данные заказа');
+            }
+        }
+        
+        function getStatusText(status) {
+            const statusMap = {
+                'CREATED': '📝 Создан',
+                'ASSIGNED': '✅ Курьер назначен',
+                'IN_DELIVERY': '🚴 В доставке',
+                'DELIVERED': '✅ Доставлен',
+                'CANCELED': '❌ Отменён'
+            };
+            return statusMap[status] || status;
+        }
+        
+        function initMap(order) {
+            // Инициализация 2GIS карты
+            DG.then(function() {
+                // Координаты Бишкека по умолчанию
+                const defaultLat = 42.8746;
+                const defaultLon = 74.5698;
+                
+                // Создаём карту
+                const map = DG.map('map', {
+                    center: [defaultLat, defaultLon],
+                    zoom: 13
+                });
+                
+                // Координаты курьера
+                const courierLat = order.courier?.latitude || defaultLat;
+                const courierLon = order.courier?.longitude || defaultLon;
+                
+                // Координаты магазина (берём из первого товара)
+                const storeLat = order.items[0]?.product?.place?.latitude || defaultLat;
+                const storeLon = order.items[0]?.product?.place?.longitude || defaultLon;
+                
+                // Адрес доставки (упрощённо используем центр Бишкека + небольшое смещение)
+                // В реальности нужна геокодирование адреса
+                const deliveryLat = defaultLat + 0.01;
+                const deliveryLon = defaultLon + 0.01;
+                
+                // МАРКЕР КУРЬЕРА
+                const courierMarker = DG.marker([courierLat, courierLon], {
+                    icon: DG.icon({
+                        iconUrl: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIxOCIgZmlsbD0iIzI4YTc0NSIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkeT0iLjNlbSIgZm9udC1zaXplPSIyMCIgZmlsbD0id2hpdGUiPvCfmoQ8L3RleHQ+PC9zdmc+',
+                        iconSize: [40, 40],
+                        iconAnchor: [20, 20]
+                    })
+                }).addTo(map);
+                courierMarker.bindPopup(`<b>🚴 Курьер</b><br>${order.courier?.name || 'Не назначен'}`);
+                
+                // МАРКЕР МАГАЗИНА
+                const storeMarker = DG.marker([storeLat, storeLon], {
+                    icon: DG.icon({
+                        iconUrl: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIxOCIgZmlsbD0iIzY2N2VlYSIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkeT0iLjNlbSIgZm9udC1zaXplPSIyMCIgZmlsbD0id2hpdGUiPvCfj6o8L3RleHQ+PC9zdmc+',
+                        iconSize: [40, 40],
+                        iconAnchor: [20, 20]
+                    })
+                }).addTo(map);
+                storeMarker.bindPopup(`<b>🏪 Магазин</b><br>${order.items[0]?.product?.place?.name || 'Магазин'}`);
+                
+                // МАРКЕР ТОЧКИ ДОСТАВКИ
+                const deliveryMarker = DG.marker([deliveryLat, deliveryLon], {
+                    icon: DG.icon({
+                        iconUrl: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIxOCIgZmlsbD0iI2U3NGMzYyIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkeT0iLjNlbSIgZm9udC1zaXplPSIyMCIgZmlsbD0id2hpdGUiPvCfj6E8L3RleHQ+PC9zdmc+',
+                        iconSize: [40, 40],
+                        iconAnchor: [20, 20]
+                    })
+                }).addTo(map);
+                deliveryMarker.bindPopup(`<b>🏡 Адрес доставки</b><br>${order.address}`);
+                
+                // ПОСТРОЕНИЕ МАРШРУТА (Курьер → Магазин → Клиент)
+                const routePoints = [
+                    [courierLat, courierLon],
+                    [storeLat, storeLon],
+                    [deliveryLat, deliveryLon]
+                ];
+                
+                // Рисуем линию маршрута
+                const polyline = DG.polyline(routePoints, {
+                    color: '#667eea',
+                    weight: 4,
+                    opacity: 0.7,
+                    dashArray: '10, 5'
+                }).addTo(map);
+                
+                // Подгоняем масштаб под все точки
+                const bounds = DG.latLngBounds(routePoints);
+                map.fitBounds(bounds, { padding: [50, 50] });
+                
+                // Вычисляем примерное расстояние
+                const distance = calculateDistance(courierLat, courierLon, deliveryLat, deliveryLon);
+                document.getElementById('distance').textContent = distance.toFixed(1) + ' км';
+                document.getElementById('duration').textContent = '~' + Math.round(distance * 5) + ' мин';
+            });
+        }
+        
+        // Функция для расчёта расстояния между координатами (формула гаверсинуса)
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; // Радиус Земли в км
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+    </script>
+</body>
+</html>
