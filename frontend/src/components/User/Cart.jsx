@@ -1,4 +1,4 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createOrder } from '../../api/api';
 import { AuthContext } from '../../context/AuthContext';
@@ -6,15 +6,50 @@ import './User.css';
 
 function Cart({ cart, updateQuantity, removeFromCart, totalWeight, totalPrice, onClose }) {
   const [address, setAddress] = useState('');
+  const [addressCoords, setAddressCoords] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   
   const { user } = useContext(AuthContext);
   const navigate = useNavigate();
 
+  // Слушаем сообщения от карты
+  useEffect(() => {
+    const handleMessage = (event) => {
+      if (event.data.type === 'ADDRESS_SELECTED') {
+        const { address, latitude, longitude } = event.data.data;
+        setAddress(address);
+        setAddressCoords({ latitude, longitude });
+        console.log('✅ Адрес выбран:', { address, latitude, longitude });
+      }
+    };
+
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, []);
+
+  const openAddressPicker = () => {
+    // Открываем окно выбора адреса
+    const width = 800;
+    const height = 600;
+    const left = (window.screen.width - width) / 2;
+    const top = (window.screen.height - height) / 2;
+    
+    window.open(
+      '/address-picker.html',
+      'addressPicker',
+      `width=${width},height=${height},left=${left},top=${top}`
+    );
+  };
+
   const handleCheckout = async () => {
     if (!address.trim()) {
-      setError('Введите адрес доставки');
+      setError('Выберите адрес доставки на карте');
+      return;
+    }
+
+    if (address.trim().length < 10) {
+      setError('Адрес слишком короткий. Выберите полный адрес на карте.');
       return;
     }
 
@@ -103,19 +138,39 @@ function Cart({ cart, updateQuantity, removeFromCart, totalWeight, totalPrice, o
           </div>
 
           <div className="cart-checkout">
-            <input
-              type="text"
-              placeholder="Адрес доставки"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="input-address"
-            />
+            {/* ВЫБОР АДРЕСА НА КАРТЕ */}
+            <div className="address-selector">
+              {address ? (
+                <div className="selected-address">
+                  <div className="address-icon">📍</div>
+                  <div className="address-content">
+                    <div className="address-label">Адрес доставки:</div>
+                    <div className="address-text">{address}</div>
+                  </div>
+                  <button 
+                    onClick={openAddressPicker} 
+                    className="btn-change-address"
+                    type="button"
+                  >
+                    Изменить
+                  </button>
+                </div>
+              ) : (
+                <button 
+                  onClick={openAddressPicker} 
+                  className="btn-select-address"
+                  type="button"
+                >
+                  📍 Выбрать адрес на карте
+                </button>
+              )}
+            </div>
             
             {error && <div className="error-message">{error}</div>}
             
             <button
               onClick={handleCheckout}
-              disabled={loading || totalWeight > 15}
+              disabled={loading || totalWeight > 15 || !address}
               className="btn-checkout"
             >
               {loading ? 'Оформление...' : 'Оформить заказ'}
